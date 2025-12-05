@@ -1,0 +1,72 @@
+FORENSIC ANALYZER - RENDER DEPLOYMENT GUIDE
+===========================================
+
+STEP 1: CREATE GITHUB REPOSITORY
+=================================
+1. Go to github.com and sign in (or create free account)
+2. Click "+" icon → "New repository"
+3. Name: forensic-analyzer
+4. Click "Create repository"
+
+STEP 2: ADD FILES TO GITHUB
+============================
+1. Click "Add file" → "Create new file"
+2. Name it: app.py
+3. Copy content from app.py file and paste
+4. Click "Commit changes"
+
+Repeat for:
+- Create "templates" folder first:
+  - Click "Add file" → "Create new file"
+  - Name: templates/index.html
+  - Paste index.html content
+  - Commit
+
+- Create requirements.txt
+  - Paste content
+  - Commit
+
+- Create Procfile
+  - Paste content
+  - Commit
+
+STEP 3: DEPLOY TO RENDER
+========================
+1. Go to render.com
+2. Sign up with GitHub account
+3. Click "New +" → "Web Service"
+4. Select your "forensic-analyzer" repository
+5. Name: forensic-analyzer
+6. Environment: Python 3
+7. Build command: pip install -r requirements.txt
+8. Start command: gunicorn app:app
+9. Click "Create Web Service"
+
+Wait 2-3 minutes for deployment. You'll get a URL like:
+https://forensic-analyzer-xxxxx.onrender.com
+
+STEP 4: USE ON YOUR ANDROID PHONE
+==================================
+1. Open Chrome on your Android phone
+2. Go to: https://forensic-analyzer-xxxxx.onrender.com
+3. Paste your Deepgram API key
+4. Select audio/video file (download August 12 video from email/drive first)
+5. Click "START ANALYSIS"
+6. Wait 5-10 minutes for results
+7. Click "Export" to download report
+
+WHAT YOU GET
+============
+- Transcription of video (0-33%)
+- Behavioral analysis comparing to Cleto's deception patterns (33-66%)
+- Litigation-ready expert report (66-100%)
+- Downloadable text file with all three
+
+TROUBLESHOOTING
+===============
+- If page won't load: wait another minute, Render spins up slowly on first access
+- If transcription fails: check Deepgram API key is valid
+- If analysis fails: make sure Claude API has access (works automatically)
+- Large files (>30 min): may timeout, try splitting video first
+
+Done. You're live on Android immediately after deployment.

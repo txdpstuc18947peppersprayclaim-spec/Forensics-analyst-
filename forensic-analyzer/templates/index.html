@@ -1,0 +1,832 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Forensic Analyzer - Context Enhanced</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { background: #0f172a; color: white; font-family: Arial, sans-serif; padding: 16px; }
+        .container { max-width: 95%; margin: 0 auto; }
+        h1 { font-size: 24px; margin-bottom: 8px; }
+        .subtitle { color: #94a3b8; margin-bottom: 16px; font-size: 13px; }
+        .panel { background: #1e293b; border: 1px solid #334155; border-radius: 8px; padding: 16px; margin-bottom: 16px; }
+        label { display: block; color: #cbd5e1; font-weight: bold; margin-bottom: 6px; font-size: 12px; }
+        input, select { padding: 10px; background: #334155; color: white; border: 1px solid #475569; border-radius: 6px; width: 100%; font-size: 13px; margin-bottom: 8px; }
+        input:focus, select:focus { outline: none; border-color: #3b82f6; }
+        button { padding: 12px; background: #2563eb; color: white; border: none; border-radius: 6px; cursor: pointer; font-weight: bold; font-size: 13px; width: 100%; margin-bottom: 8px; }
+        button:hover:not(:disabled) { background: #1d4ed8; }
+        button:disabled { opacity: 0.5; cursor: not-allowed; }
+        .tabs { display: flex; gap: 10px; margin-bottom: 16px; border-bottom: 1px solid #334155; flex-wrap: wrap; }
+        .tab { padding: 10px; cursor: pointer; color: #94a3b8; border: none; background: none; font-weight: bold; font-size: 12px; }
+        .tab.active { color: #60a5fa; border-bottom: 2px solid #60a5fa; }
+        .content { display: none; }
+        .content.active { display: block; }
+        .file-box { border: 2px dashed #475569; border-radius: 8px; padding: 20px; text-align: center; }
+        .file-icon { font-size: 32px; margin-bottom: 10px; }
+        .step { background: #334155; padding: 10px; margin-bottom: 8px; border-radius: 6px; display: flex; align-items: center; gap: 8px; font-size: 12px; }
+        .step-icon { font-size: 16px; min-width: 20px; }
+        .step.active { background: #1e3a8a; }
+        .step.complete { background: #064e3b; }
+        .error { background: #7f1d1d; border: 1px solid #dc2626; color: #fca5a5; padding: 10px; border-radius: 6px; display: none; margin-bottom: 12px; font-size: 12px; }
+        .file-info { background: #0f172a; border: 1px solid #334155; padding: 10px; border-radius: 6px; margin-top: 10px; display: none; font-size: 11px; }
+        .file-info.show { display: block; }
+        .progress { display: none; background: #1e293b; border: 1px solid #334155; padding: 12px; border-radius: 6px; margin-bottom: 16px; }
+        .progress.show { display: block; }
+        .progress-bar { width: 100%; height: 22px; background: #0f172a; border: 1px solid #334155; border-radius: 4px; overflow: hidden; margin: 6px 0; }
+        .progress-fill { height: 100%; background: linear-gradient(90deg, #3b82f6, #60a5fa); width: 0%; transition: width 0.3s; display: flex; align-items: center; justify-content: center; font-size: 10px; font-weight: bold; }
+        .result-section { background: #1e293b; border: 1px solid #334155; padding: 12px; border-radius: 6px; margin-bottom: 12px; display: none; }
+        .result-section.show { display: block; }
+        .result-title { font-weight: bold; margin-bottom: 8px; font-size: 12px; }
+        .result-content { background: #0f172a; padding: 8px; border-radius: 4px; max-height: 250px; overflow-y: auto; font-size: 11px; line-height: 1.3; white-space: pre-wrap; word-wrap: break-word; }
+        .success-btn { background: #16a34a; padding: 14px; font-size: 14px; margin-top: 16px; }
+        .success-btn:hover:not(:disabled) { background: #15803d; }
+        .export-btn { background: #16a34a; padding: 8px; font-size: 11px; width: auto; margin: 0; }
+        .complete { background: rgba(22, 163, 74, 0.2); border: 1px solid #22c55e; color: #86efac; padding: 10px; border-radius: 6px; display: none; font-size: 12px; }
+        .complete.show { display: block; }
+
+        /* Google Drive Integration Styles */
+        .drive-panel { background: linear-gradient(135deg, #1e293b 0%, #0f172a 100%); border: 1px solid #475569; }
+        .drive-connected { border-color: #22c55e; }
+        .drive-status { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; }
+        .drive-status-icon { font-size: 24px; }
+        .drive-status-text { font-size: 12px; }
+        .drive-status-text.connected { color: #86efac; }
+        .drive-status-text.disconnected { color: #fca5a5; }
+        .drive-btn { background: #4285f4; display: flex; align-items: center; justify-content: center; gap: 8px; }
+        .drive-btn:hover:not(:disabled) { background: #3367d6; }
+        .drive-btn-disconnect { background: #dc2626; }
+        .drive-btn-disconnect:hover:not(:disabled) { background: #b91c1c; }
+
+        .project-card { background: #0f172a; border: 1px solid #334155; border-radius: 6px; padding: 12px; margin-bottom: 8px; cursor: pointer; transition: border-color 0.2s; }
+        .project-card:hover { border-color: #60a5fa; }
+        .project-card.active { border-color: #22c55e; background: rgba(22, 163, 74, 0.1); }
+        .project-name { font-weight: bold; font-size: 13px; margin-bottom: 4px; }
+        .project-meta { font-size: 11px; color: #94a3b8; }
+
+        .session-card { background: #0f172a; border: 1px solid #334155; border-radius: 6px; padding: 12px; margin-bottom: 8px; }
+        .session-name { font-weight: bold; font-size: 12px; color: #60a5fa; margin-bottom: 4px; }
+        .session-desc { font-size: 11px; color: #cbd5e1; margin-bottom: 8px; }
+        .session-time { font-size: 10px; color: #64748b; }
+        .session-actions { display: flex; gap: 8px; margin-top: 8px; }
+        .session-actions button { flex: 1; padding: 8px; font-size: 11px; }
+
+        .context-stats { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin-top: 12px; }
+        .stat-box { background: #0f172a; border: 1px solid #334155; border-radius: 6px; padding: 10px; text-align: center; }
+        .stat-value { font-size: 18px; font-weight: bold; color: #60a5fa; }
+        .stat-label { font-size: 10px; color: #94a3b8; margin-top: 4px; }
+
+        .toggle-container { display: flex; align-items: center; gap: 10px; margin: 12px 0; }
+        .toggle { position: relative; width: 44px; height: 24px; background: #475569; border-radius: 12px; cursor: pointer; transition: background 0.2s; }
+        .toggle.active { background: #22c55e; }
+        .toggle-knob { position: absolute; top: 2px; left: 2px; width: 20px; height: 20px; background: white; border-radius: 50%; transition: left 0.2s; }
+        .toggle.active .toggle-knob { left: 22px; }
+        .toggle-label { font-size: 12px; color: #cbd5e1; }
+
+        .info-box { background: rgba(59, 130, 246, 0.1); border: 1px solid #3b82f6; border-radius: 6px; padding: 10px; font-size: 11px; color: #93c5fd; margin-bottom: 12px; }
+        .warning-box { background: rgba(234, 179, 8, 0.1); border: 1px solid #eab308; border-radius: 6px; padding: 10px; font-size: 11px; color: #fde047; margin-bottom: 12px; }
+
+        .btn-row { display: flex; gap: 8px; }
+        .btn-row button { flex: 1; }
+        .btn-secondary { background: #475569; }
+        .btn-secondary:hover:not(:disabled) { background: #64748b; }
+
+        .modal { display: none; position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0,0,0,0.8); z-index: 1000; align-items: center; justify-content: center; padding: 16px; }
+        .modal.show { display: flex; }
+        .modal-content { background: #1e293b; border: 1px solid #334155; border-radius: 12px; padding: 20px; max-width: 400px; width: 100%; }
+        .modal-title { font-size: 16px; font-weight: bold; margin-bottom: 16px; }
+        .modal-close { position: absolute; top: 10px; right: 10px; background: none; border: none; color: white; font-size: 20px; cursor: pointer; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>Forensic Analyzer</h1>
+        <p class="subtitle">Context-Enhanced Analysis with Google Drive Storage</p>
+
+        <!-- Google Drive Status Panel -->
+        <div id="drivePanel" class="panel drive-panel">
+            <div class="drive-status">
+                <span id="driveIcon" class="drive-status-icon">&#9729;</span>
+                <div>
+                    <div id="driveStatusText" class="drive-status-text disconnected">Google Drive Not Connected</div>
+                    <div id="driveSubtext" style="font-size: 10px; color: #64748b;">Connect to save context across sessions</div>
+                </div>
+            </div>
+            <button id="driveConnectBtn" class="drive-btn" type="button" onclick="connectGoogleDrive()">
+                <span>&#128279;</span> Connect Google Drive
+            </button>
+            <div id="driveConnectedInfo" style="display: none;">
+                <div class="context-stats">
+                    <div class="stat-box">
+                        <div class="stat-value" id="chunkCount">0</div>
+                        <div class="stat-label">Context Chunks</div>
+                    </div>
+                    <div class="stat-box">
+                        <div class="stat-value" id="tokenCount">0</div>
+                        <div class="stat-label">Est. Tokens</div>
+                    </div>
+                </div>
+                <button class="drive-btn drive-btn-disconnect" type="button" onclick="disconnectGoogleDrive()" style="margin-top: 12px;">
+                    Disconnect
+                </button>
+            </div>
+        </div>
+
+        <!-- API Keys Panel -->
+        <div class="panel">
+            <label>Deepgram API Key</label>
+            <input type="password" id="apiKey" placeholder="Your Deepgram key">
+            <label style="margin-top: 8px;">Anthropic API Key (optional - uses server key if empty)</label>
+            <input type="password" id="anthropicKey" placeholder="Your Claude API key">
+            <button type="button" onclick="toggleKeys()" style="padding: 8px; font-size: 12px;">Show/Hide Keys</button>
+        </div>
+
+        <div id="error" class="error"></div>
+
+        <div id="progress" class="progress">
+            <div style="display: flex; justify-content: space-between; font-size: 11px; color: #94a3b8;">
+                <span id="progressLabel">Processing...</span>
+                <span id="progressPercent">0%</span>
+            </div>
+            <div class="progress-bar">
+                <div id="progressFill" class="progress-fill"></div>
+            </div>
+            <div id="statusText" style="font-size: 11px; color: #cbd5e1; margin-top: 4px;">Starting...</div>
+        </div>
+
+        <div class="tabs">
+            <button class="tab active" type="button" onclick="switchTab('upload')">Upload</button>
+            <button class="tab" id="resultTab" type="button" onclick="switchTab('results')" disabled>Results</button>
+            <button class="tab" type="button" onclick="switchTab('context')">Context</button>
+            <button class="tab" type="button" onclick="switchTab('sessions')">Sessions</button>
+        </div>
+
+        <!-- Upload Tab -->
+        <div id="upload" class="content active">
+            <div class="file-box">
+                <div class="file-icon">&#128193;</div>
+                <input type="file" id="fileInput" accept="audio/*,video/*">
+                <div id="fileInfo" class="file-info">
+                    <p style="color: #4ade80; margin: 0;">&#10003; <span id="fileName"></span></p>
+                    <p style="color: #64748b; margin: 4px 0 0 0;"><span id="fileSize"></span> MB</p>
+                </div>
+            </div>
+
+            <div class="panel" style="margin-top: 16px;">
+                <div style="font-weight: bold; margin-bottom: 10px; font-size: 12px;">Pipeline</div>
+                <div class="step" id="step1"><span class="step-icon">&#9711;</span> 1. Transcription</div>
+                <div class="step" id="step2"><span class="step-icon">&#9711;</span> 2. Analysis</div>
+                <div class="step" id="step3"><span class="step-icon">&#9711;</span> 3. Report</div>
+            </div>
+
+            <div class="toggle-container" id="contextToggle" style="display: none;">
+                <div class="toggle" id="useContextToggle" onclick="toggleUseContext()">
+                    <div class="toggle-knob"></div>
+                </div>
+                <span class="toggle-label">Use previous context for enhanced analysis</span>
+            </div>
+
+            <button class="success-btn" id="startBtn" type="button" onclick="startAnalysis()">START ANALYSIS</button>
+        </div>
+
+        <!-- Results Tab -->
+        <div id="results" class="content">
+            <div id="transcriptSection" class="result-section">
+                <div class="result-title">Transcript</div>
+                <div class="result-content" id="transcript"></div>
+            </div>
+
+            <div id="analysisSection" class="result-section">
+                <div class="result-title">Behavioral Analysis</div>
+                <div class="result-content" id="analysis"></div>
+            </div>
+
+            <div id="reportSection" class="result-section">
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
+                    <div class="result-title" style="margin: 0;">Expert Report</div>
+                    <button class="export-btn" type="button" onclick="downloadReport()">&#11015; Export</button>
+                </div>
+                <div class="result-content" id="report"></div>
+            </div>
+
+            <div id="complete" class="complete">
+                <div style="font-weight: bold; color: #86efac; font-size: 13px;">&#10003; Complete</div>
+                <p style="font-size: 11px; margin-top: 4px;">Expert report ready. Context auto-saved to Google Drive.</p>
+            </div>
+        </div>
+
+        <!-- Context Tab -->
+        <div id="context" class="content">
+            <div class="info-box" id="contextInfo">
+                Connect Google Drive to manage your analysis context. Your transcripts, analyses, and reports will be automatically saved and can be used to enhance future analyses.
+            </div>
+
+            <div id="contextConnected" style="display: none;">
+                <div class="panel">
+                    <label>Current Project</label>
+                    <select id="projectSelect" onchange="selectProject()">
+                        <option value="">Create New Project</option>
+                    </select>
+                    <input type="text" id="newProjectName" placeholder="New project name (optional)">
+                    <button type="button" onclick="createProject()">Create/Load Project</button>
+                </div>
+
+                <div class="panel">
+                    <div style="font-weight: bold; margin-bottom: 10px; font-size: 12px;">Project Context</div>
+                    <div id="projectList"></div>
+                </div>
+
+                <div class="panel">
+                    <label>Add Custom Context</label>
+                    <textarea id="customContext" style="width: 100%; height: 100px; background: #334155; color: white; border: 1px solid #475569; border-radius: 6px; padding: 10px; font-size: 12px; resize: vertical;" placeholder="Add notes, case details, or any context you want Claude to remember..."></textarea>
+                    <div class="btn-row" style="margin-top: 8px;">
+                        <select id="contextType" style="flex: 1;">
+                            <option value="notes">Notes</option>
+                            <option value="case_details">Case Details</option>
+                            <option value="evidence">Evidence</option>
+                            <option value="timeline">Timeline</option>
+                        </select>
+                        <button type="button" onclick="addCustomContext()" style="flex: 1;">Add Context</button>
+                    </div>
+                </div>
+
+                <div class="panel">
+                    <label>Load Context Preview</label>
+                    <button type="button" onclick="previewContext()">Preview Loaded Context</button>
+                    <div id="contextPreview" class="result-content" style="margin-top: 8px; display: none; max-height: 200px;"></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Sessions Tab -->
+        <div id="sessions" class="content">
+            <div class="info-box" id="sessionsInfo">
+                Connect Google Drive to save and restore analysis sessions. Never lose your work again!
+            </div>
+
+            <div id="sessionsConnected" style="display: none;">
+                <div class="panel">
+                    <label>Save Current Session</label>
+                    <input type="text" id="sessionName" placeholder="Session name">
+                    <input type="text" id="sessionDesc" placeholder="Description (optional)">
+                    <button type="button" onclick="saveSession()">Save Session</button>
+                </div>
+
+                <div class="panel">
+                    <div style="font-weight: bold; margin-bottom: 10px; font-size: 12px;">Saved Sessions</div>
+                    <div id="sessionList">
+                        <p style="font-size: 11px; color: #64748b;">No sessions saved yet.</p>
+                    </div>
+                    <button type="button" onclick="refreshSessions()" class="btn-secondary" style="margin-top: 8px;">Refresh</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Save Session Modal -->
+    <div id="saveModal" class="modal">
+        <div class="modal-content">
+            <div class="modal-title">Session Saved!</div>
+            <p style="font-size: 12px; color: #cbd5e1; margin-bottom: 16px;">Your session has been saved to Google Drive. You can restore it at any time from the Sessions tab.</p>
+            <button type="button" onclick="closeModal('saveModal')">OK</button>
+        </div>
+    </div>
+
+    <script>
+        let file = null;
+        let data = {};
+        let driveConnected = false;
+        let currentProject = null;
+        let useContext = false;
+
+        // Check for OAuth callback
+        const urlParams = new URLSearchParams(window.location.search);
+        if (urlParams.get('google_connected') === 'true') {
+            // Clean up URL
+            window.history.replaceState({}, document.title, '/');
+            checkDriveStatus();
+        }
+        if (urlParams.get('error')) {
+            showError('Google Drive error: ' + urlParams.get('error'));
+            window.history.replaceState({}, document.title, '/');
+        }
+
+        // Initialize
+        checkDriveStatus();
+
+        async function checkDriveStatus() {
+            try {
+                const res = await fetch('/api/google/status');
+                const data = await res.json();
+
+                driveConnected = data.connected;
+                updateDriveUI(data);
+
+                if (data.connected && data.project) {
+                    currentProject = data.project;
+                    updateProjectStats(data.project);
+                }
+            } catch (e) {
+                console.error('Failed to check drive status:', e);
+            }
+        }
+
+        function updateDriveUI(data) {
+            const panel = document.getElementById('drivePanel');
+            const icon = document.getElementById('driveIcon');
+            const statusText = document.getElementById('driveStatusText');
+            const subtext = document.getElementById('driveSubtext');
+            const connectBtn = document.getElementById('driveConnectBtn');
+            const connectedInfo = document.getElementById('driveConnectedInfo');
+            const contextToggle = document.getElementById('contextToggle');
+
+            if (data.connected) {
+                panel.classList.add('drive-connected');
+                icon.innerHTML = '&#9729;';
+                icon.style.color = '#22c55e';
+                statusText.textContent = 'Google Drive Connected';
+                statusText.className = 'drive-status-text connected';
+                subtext.textContent = 'Context will be saved automatically';
+                connectBtn.style.display = 'none';
+                connectedInfo.style.display = 'block';
+                contextToggle.style.display = 'flex';
+
+                // Show context management sections
+                document.getElementById('contextInfo').style.display = 'none';
+                document.getElementById('contextConnected').style.display = 'block';
+                document.getElementById('sessionsInfo').style.display = 'none';
+                document.getElementById('sessionsConnected').style.display = 'block';
+
+                loadProjects();
+                refreshSessions();
+            } else {
+                panel.classList.remove('drive-connected');
+                icon.innerHTML = '&#9729;';
+                icon.style.color = '#64748b';
+                statusText.textContent = data.configured ? 'Google Drive Not Connected' : 'Google Drive Not Configured';
+                statusText.className = 'drive-status-text disconnected';
+                subtext.textContent = data.configured ? 'Connect to save context across sessions' : 'Set up OAuth credentials first';
+                connectBtn.style.display = 'block';
+                connectBtn.disabled = !data.configured;
+                connectedInfo.style.display = 'none';
+                contextToggle.style.display = 'none';
+
+                // Hide context management sections
+                document.getElementById('contextInfo').style.display = 'block';
+                document.getElementById('contextConnected').style.display = 'none';
+                document.getElementById('sessionsInfo').style.display = 'block';
+                document.getElementById('sessionsConnected').style.display = 'none';
+            }
+        }
+
+        function updateProjectStats(project) {
+            document.getElementById('chunkCount').textContent = project.chunk_count || 0;
+            document.getElementById('tokenCount').textContent = formatNumber(project.total_tokens || 0);
+        }
+
+        function formatNumber(num) {
+            if (num >= 1000000) return (num / 1000000).toFixed(1) + 'M';
+            if (num >= 1000) return (num / 1000).toFixed(1) + 'K';
+            return num.toString();
+        }
+
+        async function connectGoogleDrive() {
+            try {
+                const res = await fetch('/api/google/auth-url');
+                const data = await res.json();
+
+                if (data.error) {
+                    showError(data.error);
+                    return;
+                }
+
+                window.location.href = data.auth_url;
+            } catch (e) {
+                showError('Failed to initiate Google Drive connection');
+            }
+        }
+
+        async function disconnectGoogleDrive() {
+            try {
+                await fetch('/api/google/disconnect', { method: 'POST' });
+                driveConnected = false;
+                currentProject = null;
+                checkDriveStatus();
+            } catch (e) {
+                showError('Failed to disconnect Google Drive');
+            }
+        }
+
+        async function loadProjects() {
+            try {
+                const res = await fetch('/api/context/projects');
+                const data = await res.json();
+
+                const select = document.getElementById('projectSelect');
+                select.innerHTML = '<option value="">Create New Project</option>';
+
+                (data.projects || []).forEach(p => {
+                    const opt = document.createElement('option');
+                    opt.value = p.project_id;
+                    opt.textContent = `${p.project_id} (${p.chunk_count} chunks, ${formatNumber(p.total_tokens)} tokens)`;
+                    select.appendChild(opt);
+                });
+            } catch (e) {
+                console.error('Failed to load projects:', e);
+            }
+        }
+
+        async function createProject() {
+            const projectId = document.getElementById('projectSelect').value || document.getElementById('newProjectName').value || null;
+
+            try {
+                const res = await fetch('/api/context/project', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ project_id: projectId })
+                });
+
+                const data = await res.json();
+                if (data.success) {
+                    currentProject = data.project;
+                    updateProjectStats(data.project);
+                    loadProjects();
+                    updateProjectList();
+                }
+            } catch (e) {
+                showError('Failed to create/load project');
+            }
+        }
+
+        async function updateProjectList() {
+            if (!currentProject) return;
+
+            const listDiv = document.getElementById('projectList');
+            listDiv.innerHTML = `
+                <div class="project-card active">
+                    <div class="project-name">${currentProject.project_id}</div>
+                    <div class="project-meta">
+                        ${currentProject.chunk_count} chunks |
+                        ${formatNumber(currentProject.total_tokens)} tokens |
+                        Types: ${(currentProject.chunk_types || []).join(', ') || 'none'}
+                    </div>
+                </div>
+            `;
+        }
+
+        async function addCustomContext() {
+            const content = document.getElementById('customContext').value;
+            const type = document.getElementById('contextType').value;
+
+            if (!content) {
+                showError('Enter some context to add');
+                return;
+            }
+
+            try {
+                const res = await fetch('/api/context/add', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        content: content,
+                        type: type,
+                        project_id: currentProject?.project_id
+                    })
+                });
+
+                const data = await res.json();
+                if (data.success) {
+                    document.getElementById('customContext').value = '';
+                    currentProject = data.project_state;
+                    updateProjectStats(data.project_state);
+                    updateProjectList();
+                } else {
+                    showError(data.error || 'Failed to add context');
+                }
+            } catch (e) {
+                showError('Failed to add context');
+            }
+        }
+
+        async function previewContext() {
+            try {
+                const res = await fetch('/api/context/load?' + new URLSearchParams({
+                    project_id: currentProject?.project_id || '',
+                    max_tokens: 10000
+                }));
+
+                const data = await res.json();
+                const preview = document.getElementById('contextPreview');
+                preview.textContent = data.context || 'No context loaded';
+                preview.style.display = 'block';
+            } catch (e) {
+                showError('Failed to load context preview');
+            }
+        }
+
+        async function saveSession() {
+            const name = document.getElementById('sessionName').value;
+            const desc = document.getElementById('sessionDesc').value;
+
+            if (!name) {
+                showError('Enter a session name');
+                return;
+            }
+
+            try {
+                const res = await fetch('/api/sessions/save', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        name: name,
+                        description: desc,
+                        custom_data: data
+                    })
+                });
+
+                const result = await res.json();
+                if (result.success) {
+                    document.getElementById('sessionName').value = '';
+                    document.getElementById('sessionDesc').value = '';
+                    showModal('saveModal');
+                    refreshSessions();
+                } else {
+                    showError(result.error || 'Failed to save session');
+                }
+            } catch (e) {
+                showError('Failed to save session');
+            }
+        }
+
+        async function refreshSessions() {
+            try {
+                const res = await fetch('/api/sessions');
+                const result = await res.json();
+
+                const listDiv = document.getElementById('sessionList');
+                const sessions = result.sessions || [];
+
+                if (sessions.length === 0) {
+                    listDiv.innerHTML = '<p style="font-size: 11px; color: #64748b;">No sessions saved yet.</p>';
+                    return;
+                }
+
+                listDiv.innerHTML = sessions.map(s => `
+                    <div class="session-card">
+                        <div class="session-name">${s.session_id}</div>
+                        <div class="session-desc">${s.description || 'No description'}</div>
+                        <div class="session-time">Saved: ${new Date(s.saved_at).toLocaleString()}</div>
+                        <div class="session-actions">
+                            <button type="button" onclick="loadSession('${s.session_id}')">Load</button>
+                        </div>
+                    </div>
+                `).join('');
+            } catch (e) {
+                console.error('Failed to refresh sessions:', e);
+            }
+        }
+
+        async function loadSession(sessionId) {
+            try {
+                const res = await fetch(`/api/sessions/load/${sessionId}`);
+                const result = await res.json();
+
+                if (result.success) {
+                    const session = result.session;
+
+                    // Restore project
+                    if (session.project_id) {
+                        currentProject = session.project_state;
+                        updateProjectStats(session.project_state);
+                    }
+
+                    // Restore data
+                    if (session.custom_data) {
+                        data = session.custom_data;
+                        if (data.transcript) {
+                            document.getElementById('transcript').textContent = data.transcript;
+                            document.getElementById('transcriptSection').classList.add('show');
+                        }
+                        if (data.analysis) {
+                            document.getElementById('analysis').textContent = data.analysis;
+                            document.getElementById('analysisSection').classList.add('show');
+                        }
+                        if (data.report) {
+                            document.getElementById('report').textContent = data.report;
+                            document.getElementById('reportSection').classList.add('show');
+                        }
+                        document.getElementById('resultTab').disabled = false;
+                    }
+
+                    switchTab('results');
+                } else {
+                    showError(result.error || 'Failed to load session');
+                }
+            } catch (e) {
+                showError('Failed to load session');
+            }
+        }
+
+        function toggleUseContext() {
+            useContext = !useContext;
+            const toggle = document.getElementById('useContextToggle');
+            toggle.classList.toggle('active', useContext);
+        }
+
+        function showModal(id) {
+            document.getElementById(id).classList.add('show');
+        }
+
+        function closeModal(id) {
+            document.getElementById(id).classList.remove('show');
+        }
+
+        document.getElementById('fileInput').addEventListener('change', e => {
+            file = e.target.files[0];
+            if(file) {
+                document.getElementById('fileName').textContent = file.name;
+                document.getElementById('fileSize').textContent = (file.size/1024/1024).toFixed(1);
+                document.getElementById('fileInfo').classList.add('show');
+                hideError();
+            }
+        });
+
+        function toggleKeys() {
+            const inputs = [document.getElementById('apiKey'), document.getElementById('anthropicKey')];
+            inputs.forEach(input => {
+                input.type = input.type === 'password' ? 'text' : 'password';
+            });
+        }
+
+        function switchTab(tab) {
+            document.querySelectorAll('.content').forEach(el => el.classList.remove('active'));
+            document.querySelectorAll('.tab').forEach(el => el.classList.remove('active'));
+            document.getElementById(tab).classList.add('active');
+            event.target.classList.add('active');
+        }
+
+        function showError(msg) {
+            document.getElementById('error').textContent = msg;
+            document.getElementById('error').style.display = 'block';
+        }
+
+        function hideError() {
+            document.getElementById('error').style.display = 'none';
+        }
+
+        function updateProgress(pct, label, status) {
+            const fill = document.getElementById('progressFill');
+            fill.style.width = pct + '%';
+            fill.textContent = pct + '%';
+            document.getElementById('progressPercent').textContent = pct + '%';
+            document.getElementById('progressLabel').textContent = label;
+            document.getElementById('statusText').textContent = status;
+        }
+
+        function setStep(n, status) {
+            const el = document.getElementById('step' + n);
+            el.classList.remove('active', 'complete');
+            const icon = el.querySelector('.step-icon');
+            if(status === 'active') {
+                el.classList.add('active');
+                icon.innerHTML = '&#8987;';
+            } else if(status === 'complete') {
+                el.classList.add('complete');
+                icon.innerHTML = '&#10003;';
+            } else {
+                icon.innerHTML = '&#9711;';
+            }
+        }
+
+        async function startAnalysis() {
+            if(!file) { showError('Select file first'); return; }
+            if(!document.getElementById('apiKey').value) { showError('Enter Deepgram API key'); return; }
+
+            document.getElementById('startBtn').disabled = true;
+            hideError();
+            document.getElementById('progress').classList.add('show');
+
+            const anthropicKey = document.getElementById('anthropicKey').value;
+
+            try {
+                setStep(1, 'active');
+                updateProgress(10, 'Transcription', 'Uploading file...');
+
+                const fd = new FormData();
+                fd.append('file', file);
+                fd.append('deepgram_key', document.getElementById('apiKey').value);
+
+                updateProgress(20, 'Transcription', 'Processing...');
+                const res1 = await fetch('/api/transcribe', {
+                    method: 'POST',
+                    body: fd
+                });
+
+                if(!res1.ok) {
+                    const err = await res1.json();
+                    throw new Error(err.error || 'Transcription failed');
+                }
+
+                const d1 = await res1.json();
+                const transcript = d1.transcript;
+
+                document.getElementById('transcript').textContent = transcript;
+                document.getElementById('transcriptSection').classList.add('show');
+                updateProgress(33, 'Transcription', 'Done');
+                setStep(1, 'complete');
+
+                setStep(2, 'active');
+                updateProgress(40, 'Analysis', 'Sending to Claude...');
+
+                // Use context-enhanced analysis if enabled
+                const analyzeEndpoint = driveConnected && useContext ? '/api/analyze-with-context' : '/api/analyze';
+
+                const res2 = await fetch(analyzeEndpoint, {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({
+                        transcript,
+                        anthropic_key: anthropicKey,
+                        use_context: useContext,
+                        project_id: currentProject?.project_id
+                    })
+                });
+
+                if(!res2.ok) {
+                    const err = await res2.json();
+                    throw new Error(err.error || 'Analysis failed');
+                }
+
+                updateProgress(60, 'Analysis', 'Processing...');
+                const d2 = await res2.json();
+                const analysis = d2.analysis;
+
+                if (d2.project_state) {
+                    currentProject = d2.project_state;
+                    updateProjectStats(d2.project_state);
+                }
+
+                document.getElementById('analysis').textContent = analysis;
+                document.getElementById('analysisSection').classList.add('show');
+                updateProgress(66, 'Analysis', 'Done' + (d2.context_used ? ' (with context)' : ''));
+                setStep(2, 'complete');
+
+                setStep(3, 'active');
+                updateProgress(70, 'Report', 'Generating...');
+
+                const res3 = await fetch('/api/report', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({
+                        analysis,
+                        anthropic_key: anthropicKey
+                    })
+                });
+
+                if(!res3.ok) {
+                    const err = await res3.json();
+                    throw new Error(err.error || 'Report failed');
+                }
+
+                updateProgress(85, 'Report', 'Finalizing...');
+                const d3 = await res3.json();
+                const report = d3.report;
+
+                document.getElementById('report').textContent = report;
+                document.getElementById('reportSection').classList.add('show');
+                document.getElementById('complete').classList.add('show');
+                updateProgress(100, 'Complete', 'All done!');
+                setStep(3, 'complete');
+
+                data = {transcript, analysis, report};
+
+                document.getElementById('upload').classList.remove('active');
+                document.getElementById('results').classList.add('active');
+                document.querySelectorAll('.tab')[0].classList.remove('active');
+                document.querySelectorAll('.tab')[1].classList.add('active');
+                document.getElementById('resultTab').disabled = false;
+
+                // Update stats if connected
+                if (driveConnected) {
+                    checkDriveStatus();
+                }
+
+            } catch(e) {
+                showError(e.message);
+                document.getElementById('startBtn').disabled = false;
+            }
+            document.getElementById('progress').classList.remove('show');
+        }
+
+        function downloadReport() {
+            const txt = `FORENSIC BEHAVIORAL ANALYSIS REPORT\n${new Date()}\n\n=== TRANSCRIPT ===\n${data.transcript}\n\n=== BEHAVIORAL ANALYSIS ===\n${data.analysis}\n\n=== LITIGATION-READY EXPERT REPORT ===\n${data.report}`;
+            const blob = new Blob([txt]);
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = 'forensic-' + Date.now() + '.txt';
+            a.click();
+        }
+    </script>
+</body>
+</html>
